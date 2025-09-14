@@ -1,0 +1,11 @@
+[build-system]
+requires = ["setuptools", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "TestHarness"
+version = "0.1.0"
+description = "A test harness that runs a series of test steps across a set of VMs."
+authors = [{ name = "Jack McDowell" }]
+license = { text = "MIT" }
+dependencies = []
