@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools", "wheel"]
+requires = ["setuptools>=61.0", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -7,5 +7,20 @@ name = "TestHarness"
 version = "0.1.0"
 description = "A test harness that runs a series of test steps across a set of VMs."
 authors = [{ name = "Jack McDowell" }]
-license = { text = "MIT" }
-dependencies = []
+license = "MIT"
+readme = "README.md"
+requires-python = ">=3.6"
+dependencies = [
+    "wmi",
+    "pywin32"
+]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Operating System :: OS Independent"
+]
+
+[tool.setuptools]
+packages = ["testharness"]
+
+[project.scripts]
+TestHarness = "testharness.__main__:main"

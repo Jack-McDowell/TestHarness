@@ -6,18 +6,21 @@ setup(
     packages=find_packages(),
     entry_points={
         'console_scripts': [
-            'testharness = testharness.__main__:main',
+            'TestHarness = testharness.__main__:main',
         ],
     },
-    install_requires=[],
+    install_requires=[
+        'wmi',
+        'pywin32',
+    ],
     author='Jack McDowell',
     description='A test harness that runs a series of test steps across a set of VMs.',
-    long_description=open('README.md').read(),
+    license="MIT",
+    long_description=open('README.md', encoding='utf-8').read(),
     long_description_content_type='text/markdown',
     url='https://github.com/Jack-McDowell/TestHarness',
     classifiers=[
         'Programming Language :: Python :: 3',
-        'License :: OSI Approved :: MIT License',
         'Operating System :: OS Independent',
     ],
     python_requires='>=3.6',

@@ -1,8 +1,8 @@
-import threading
-
-from .config import TestConfig
-from .vm import Vm
 from concurrent.futures import ThreadPoolExecutor
+import time
+
+from .test_config import TestConfig
+from .vm import Vm
 
 def run_test(vm: Vm, test_config: TestConfig):
     """
@@ -12,16 +12,27 @@ def run_test(vm: Vm, test_config: TestConfig):
     :param vm: The VM on which to run the test step.
     :param test_config: The overall test configuration.
     """
+    vm.revert()
+
+    if not vm.check_online():
+        vm.logger.info(f"Turning on VM '{vm}'")
+        vm.start()
+        
+        try:
+            vm.wait_for_online(300, False)
+        except:
+            vm.logger.error(f"VM never came online!")
+            return
 
     for step in test_config.test_steps:
         try:
             step.run(vm, test_config)
             vm.wait_for_online()
         except Exception as e:
-            vm.logger.error(f"Error during test step '{step}' on VM '{vm}': {e}. Tests aborted.")
+            vm.logger.error(f"Error during test step '{step}': {e}. Tests aborted.")
             break
 
-    vm.logger.info(f"All test steps completed for VM '{vm}'")
+    vm.logger.info(f"All test steps completed")
 
 def run_tests(test_config: TestConfig):
     """
@@ -33,7 +44,7 @@ def run_tests(test_config: TestConfig):
     with ThreadPoolExecutor(max_workers=test_config.environment.max_threads) as executor:
         futures = [
             executor.submit(run_test, vm, test_config)
-            for vm in test_config.environment.vms
+            for vm in test_config.environment.vms.values()
         ]
 
         for future in futures:

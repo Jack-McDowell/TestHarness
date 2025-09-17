@@ -3,11 +3,17 @@ import subprocess
 from . import VmProvider
 
 class HyperVProvider(VmProvider):
+    def __init__(self, provider_data: dict[str, str]):
+        pass
+
+    def get_provider_context(self, vm_json):
+        return vm_json["name"]
+
     def restore_snapshot(self, vm, snapshot_name):
         """
         Restore a Hyper-V VM to a specified snapshot.
 
-        :param vm: The name of the VM.
+        :param vm: The VM.
         :param snapshot_name: The name of the snapshot to restore.
         """
 
@@ -24,7 +30,7 @@ class HyperVProvider(VmProvider):
         """
         Reboot a Hyper-V VM.
 
-        :param vm: The name of the VM.
+        :param vm: The VM.
         """
 
         command = [
@@ -39,7 +45,7 @@ class HyperVProvider(VmProvider):
         """
         Start a Hyper-V VM.
 
-        :param vm: The name of the VM.
+        :param vm: The VM.
         """
 
         # Command to start the VM
@@ -55,7 +61,7 @@ class HyperVProvider(VmProvider):
         """
         Stop a Hyper-V VM.
 
-        :param vm: The name of the VM.
+        :param vm: The VM.
         """
 
         command = [
@@ -70,7 +76,7 @@ class HyperVProvider(VmProvider):
         """
         Get the IP address of a Hyper-V VM.
 
-        :param vm: The name of the VM.
+        :param vm: The VM.
         :return: The IP address of the VM or None if not found.
         """
 
@@ -89,3 +95,68 @@ class HyperVProvider(VmProvider):
             return ip_addresses[0]
         else:
             raise RuntimeError(f"No valid IP addresses found for VM '{vm}'.")
+
+    def run_command(self, vm, command, timeout=60):
+        """
+        Run a command on the Hyper-V VM using PowerShell Direct.
+
+        :param vm: The VM.
+        :param command: The command to run on the VM.
+        :param timeout: The timeout for the command in seconds.
+        """
+
+        ps_command = [
+            "powershell",
+            "-Command",
+            f"Invoke-Command -VMName '{vm}' -ScriptBlock {{ {command} }} -ErrorAction Stop"
+        ]
+
+        subprocess.run(ps_command, check=True, timeout=timeout)
+
+    def copy_file_to_vm(self, vm, local_path: str, remote_path: str):
+        """
+        Copy a file to the Hyper-V VM using PowerShell Direct.
+
+        :param vm: The VM.
+        :param local_path: The local file path to copy from.
+        :param remote_path: The remote file path to copy to.
+        """
+
+        ps_command = [
+            "powershell",
+            "-Command",
+            f"Copy-Item -Path '{local_path}' -Destination '{remote_path}' -ToSession (New-PSSession -VMName '{vm}') -ErrorAction Stop"
+        ]
+
+        subprocess.run(ps_command, check=True)
+
+    def copy_file_from_vm(self, vm, remote_path: str, local_path: str):
+        """
+        Copy a file from the Hyper-V VM using PowerShell Direct.
+
+        :param vm: The VM.
+        :param remote_path: The remote file path to copy from.
+        :param local_path: The local file path to copy to.
+        """
+
+        ps_command = [
+            "powershell",
+            "-Command",
+            f"Copy-Item -Path '{remote_path}' -Destination '{local_path}' -FromSession (New-PSSession -VMName '{vm}') -ErrorAction Stop"
+        ]
+
+        subprocess.run(ps_command, check=True)
+
+    def is_online(self, vm):
+        """
+        Check if the Hyper-V VM is running.
+
+        :param vm: The VM.
+        :return: True if the VM is running, False otherwise.
+        """
+
+        try:
+            self.run_command(vm, "cmd.exe /c echo VM is online", timeout=10)
+            return True
+        except:
+            return False

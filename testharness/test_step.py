@@ -1,7 +1,6 @@
 import time
 
 from .vm import Vm
-from .config import TestConfig
 
 class TestStep:
     def __init__(self):
@@ -38,41 +37,50 @@ class TestStep:
             raise ValueError(f"Unknown test step type: {step_type}")
 
 class Command(TestStep):
-    def __init__(self, command: list[str], output_file: str, timeout: int = 300):
+    def __init__(self, command: list[str] | str, output_file: str, timeout: int = 300):
         super().__init__()
 
-        self.command = command
+        self.command = command if isinstance(command, list) else [command]
         self.capture_output_as = output_file
         self.timeout = timeout  # Timeout in seconds
 
-    def run(self, vm: Vm, test_config: TestConfig):
+    def run(self, vm: Vm, test_config):
         """
         Run the command on the specified VM.
 
         :param vm: The VM on which to run the command.
         """
 
-        vm.logger.info(f"Running command on VM '{vm}': {self.command}")
+        vm.logger.info(f"Running test step on VM '{vm}': Command({self.command})")
 
         if not self.capture_output_as is None:
-            command_strs = f"cmd /c \"{self.command}\" > {self.capture_output_as} 2>&1"
+            command = [
+                "C:\\Windows\\System32\\cmd.exe", 
+                "/c",
+            ] + self.command + [ 
+                ">", 
+                f"C:\\users\\{vm.username}\\AppData\\Local\\Temp\\{self.capture_output_as}", 
+            ]
         else:
-            command_strs = self.command
+            command = [
+                "C:\\Windows\\System32\\cmd.exe", 
+                "/c", 
+            ] + self.command
 
-        vm.run_command(command_strs, self.timeout)
+        vm.run_command(command, self.timeout)
  
         if self.capture_output_as:
-            vm.logger.info(f"Retrieving output of command on VM '{vm}' from '{self.capture_output_as}'")
+            vm.logger.info(f"Retrieving output of command on VM '{vm}' from 'C:\\users\\{vm.username}\\AppData\\Local\\Temp\\{self.capture_output_as}'")
 
             local_path = test_config.get_output_path_for(vm, self.capture_output_as)
 
-            vm.get_file(self.capture_output_as, local_path)
+            vm.get_file(f"C:\\users\\{vm.username}\\AppData\\Local\\Temp\\{self.capture_output_as}", local_path)
 
 class Reboot(TestStep):
     def __init__(self):
         super().__init__()
 
-    def run(self, vm: Vm, test_config: TestConfig):
+    def run(self, vm: Vm, test_config):
         """
         Reboot the specified VM.
 
@@ -89,18 +97,19 @@ class GetFile(TestStep):
 
         self.remote_path = remote_path
 
-    def run(self, vm: Vm, test_config: TestConfig):
+    def run(self, vm: Vm, test_config):
         """
         Retrieve a file from the specified VM.
 
         :param vm: The VM from which to retrieve the file.
         """
 
+        vm.logger.info(f"Running test step on VM '{vm}': GetFile({self.remote_path})")
+
         local_path = test_config.get_output_path_for(vm, self.remote_path)
+        remote_path = self.remote_path.replace("[user]", vm.username)
 
-        vm.logger.info(f"Retrieving file from VM '{vm}': {self.remote_path} to {local_path}")
-
-        vm.get_file(self.remote_path, local_path)
+        vm.get_file(remote_path, local_path)
 
 class PutFile(TestStep):
     def __init__(self, local_path: str, remote_path: str):
@@ -109,7 +118,7 @@ class PutFile(TestStep):
         self.local_path = local_path
         self.remote_path = remote_path
 
-    def run(self, vm: Vm, test_config: TestConfig):
+    def run(self, vm: Vm, test_config):
         """
         Copy a file to the specified VM.
 
@@ -118,7 +127,9 @@ class PutFile(TestStep):
 
         vm.logger.info(f"Copying file to VM '{vm}': {self.local_path} to {self.remote_path}")
 
-        vm.put_file(self.local_path, self.remote_path)
+        remote_path = self.remote_path.replace("[user]", vm.username)
+
+        vm.put_file(self.local_path, remote_path)
 
 class Sleep(TestStep):
     def __init__(self, duration: int):
@@ -126,7 +137,7 @@ class Sleep(TestStep):
 
         self.duration = duration  # Duration in seconds
     
-    def run(self, vm: Vm, test_config: TestConfig):
+    def run(self, vm: Vm, test_config):
         """
         Sleep for the specified duration.
 
