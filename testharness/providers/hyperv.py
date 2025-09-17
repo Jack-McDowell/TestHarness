@@ -7,7 +7,7 @@ class HyperVProvider(VmProvider):
         pass
 
     def get_provider_context(self, vm_json):
-        return vm_json["name"]
+        return None
 
     def restore_snapshot(self, vm, snapshot_name):
         """
@@ -17,11 +17,14 @@ class HyperVProvider(VmProvider):
         :param snapshot_name: The name of the snapshot to restore.
         """
 
+        if "'" in vm.name or "'" in snapshot_name:
+            raise ValueError("Single quotes are not allowed in VM names or snapshot names for Hyper-V providers.")
+
         # Command to restore the snapshot
         command = [
             "powershell",
             "-Command",
-            f"Restore-VMSnapshot -VMName '{vm}' -Name '{snapshot_name}' -Confirm:$false"
+            f"Restore-VMSnapshot -VMName '{vm.name}' -Name '{snapshot_name}' -Confirm:$false"
         ]
 
         subprocess.run(command, check=True)
@@ -33,10 +36,13 @@ class HyperVProvider(VmProvider):
         :param vm: The VM.
         """
 
+        if "'" in vm.name:
+            raise ValueError("Single quotes are not allowed in VM names for Hyper-V providers.")
+
         command = [
             "powershell",
             "-Command",
-            f"Restart-VM -Name '{vm}' -Force"
+            f"Restart-VM -Name '{vm.name}' -Force"
         ]
 
         subprocess.run(command, check=True)
@@ -48,11 +54,14 @@ class HyperVProvider(VmProvider):
         :param vm: The VM.
         """
 
+        if "'" in vm.name:
+            raise ValueError("Single quotes are not allowed in VM names for Hyper-V providers.")
+
         # Command to start the VM
         command = [
             "powershell",
             "-Command",
-            f"Start-VM -Name '{vm}'"
+            f"Start-VM -Name '{vm.name}'"
         ]
 
         subprocess.run(command, check=True)
@@ -64,10 +73,13 @@ class HyperVProvider(VmProvider):
         :param vm: The VM.
         """
 
+        if "'" in vm.name:
+            raise ValueError("Single quotes are not allowed in VM names for Hyper-V providers.")
+
         command = [
             "powershell",
             "-Command",
-            f"Stop-VM -Name '{vm}' -Force"
+            f"Stop-VM -Name '{vm.name}' -Force"
         ]
 
         subprocess.run(command, check=True)
@@ -80,11 +92,14 @@ class HyperVProvider(VmProvider):
         :return: The IP address of the VM or None if not found.
         """
 
+        if "'" in vm.name:
+            raise ValueError("Single quotes are not allowed in VM names for Hyper-V providers.")
+
         # Command to get the IP address
         command = [
             "powershell",
             "-Command",
-            f"(Get-VMNetworkAdapter -VMName '{vm}').IPAddresses"
+            f"(Get-VMNetworkAdapter -VMName '{vm.name}').IPAddresses"
         ]
 
         result = subprocess.run(command, capture_output=True, text=True, check=True)
@@ -94,7 +109,7 @@ class HyperVProvider(VmProvider):
         if ip_addresses:
             return ip_addresses[0]
         else:
-            raise RuntimeError(f"No valid IP addresses found for VM '{vm}'.")
+            raise RuntimeError(f"No valid IP addresses found for VM '{vm.name}'.")
 
     def run_command(self, vm, command, timeout=60):
         """
@@ -105,10 +120,13 @@ class HyperVProvider(VmProvider):
         :param timeout: The timeout for the command in seconds.
         """
 
+        if "}}" in command or "'" in vm.name:
+            raise ValueError("Invalid token in command or VM name.")
+
         ps_command = [
             "powershell",
             "-Command",
-            f"Invoke-Command -VMName '{vm}' -ScriptBlock {{ {command} }} -ErrorAction Stop"
+            f"Invoke-Command -VMName '{vm.name}' -ScriptBlock {{ {command} }} -ErrorAction Stop"
         ]
 
         subprocess.run(ps_command, check=True, timeout=timeout)
@@ -121,11 +139,14 @@ class HyperVProvider(VmProvider):
         :param local_path: The local file path to copy from.
         :param remote_path: The remote file path to copy to.
         """
+    
+        if "'" in remote_path or "'" in local_path or "'" in vm.name:
+            raise ValueError("Single quotes are not allowed in paths or VM names for Hyper-V providers.")
 
         ps_command = [
             "powershell",
             "-Command",
-            f"Copy-Item -Path '{local_path}' -Destination '{remote_path}' -ToSession (New-PSSession -VMName '{vm}') -ErrorAction Stop"
+            f"Copy-Item -Path '{local_path}' -Destination '{remote_path}' -ToSession (New-PSSession -VMName '{vm.name}') -ErrorAction Stop"
         ]
 
         subprocess.run(ps_command, check=True)
@@ -139,10 +160,13 @@ class HyperVProvider(VmProvider):
         :param local_path: The local file path to copy to.
         """
 
+        if "'" in remote_path or "'" in local_path or "'" in vm.name:
+            raise ValueError("Single quotes are not allowed in paths or VM names for Hyper-V providers.")
+
         ps_command = [
             "powershell",
             "-Command",
-            f"Copy-Item -Path '{remote_path}' -Destination '{local_path}' -FromSession (New-PSSession -VMName '{vm}') -ErrorAction Stop"
+            f"Copy-Item -Path '{remote_path}' -Destination '{local_path}' -FromSession (New-PSSession -VMName '{vm.name}') -ErrorAction Stop"
         ]
 
         subprocess.run(ps_command, check=True)
